@@ -3,57 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05060a">
-<title>Bloom · Christmas</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&display=swap">
+<meta name="theme-color" content="#0a0e28">
+<title>OURNAMENTS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0e28'/%3E%3Cpath d='M16 5 25 26H7Z' fill='%23f4f3bc'/%3E%3C/svg%3E">
+<link rel="preload" href="museum_classic.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--ground:#111110;--ink:#f1ede4;--soft:#a9a499;--mute:#6f6b63;--line:#2a2926}
-*{box-sizing:border-box;margin:0;padding:0;border-radius:0}
-html,body{height:100%;background:var(--ground);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
-body{display:flex;flex-direction:column;justify-content:center;gap:20px;padding:32px 24px}
-.kicker{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
-h1{font-family:"Noto Serif KR",serif;font-weight:500;font-size:28px;line-height:1.42;letter-spacing:-.025em}
-p{font-size:14px;color:var(--soft);line-height:1.7}
-.bar{height:1px;background:var(--line);position:relative;overflow:hidden}
-.bar i{position:absolute;inset:0 auto 0 0;width:30%;background:var(--ink);animation:s 1.4s linear infinite}
-@keyframes s{from{left:-30%}to{left:100%}}
-a.btn{display:block;text-align:center;padding:14px;background:var(--ink);color:var(--ground);font-weight:600;text-decoration:none}
-.hide{display:none}
+/* the fixed entrance behind the QR: the same screen as the start of the phone page (xmas.css .screen), so the change-over is not noticed.
+   xmaslights.js and museum_classic.woff2 are uploaded beside it by tools/publish_entrance.py --site */
+@font-face{font-family:"Our Title";src:url(museum_classic.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0a0e28;color:#dde6f9;overflow:hidden}
+body{font:500 16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+main{position:fixed;top:0;left:50%;width:min(100vw,480px);height:100dvh;transform:translateX(-50%);display:flex;flex-direction:column;gap:clamp(8px,1.7vh,16px);padding:calc(16px + env(safe-area-inset-top)) 24px calc(18px + env(safe-area-inset-bottom))}
+.head{display:flex;flex-direction:column;gap:8px;min-height:calc(108px + 2.6*clamp(26px,4.4vh,34px))}
+.mark{font:400 16px/1.55 "Our Title",serif;letter-spacing:.02em;min-height:44px;margin:-6px 0 -4px;display:flex;align-items:center}
+h1{font:400 clamp(26px,4.4vh,34px)/1.3 "Our Title","Nanum Myeongjo","AppleMyungjo",serif;letter-spacing:-.01em;white-space:pre-line}
+p{color:#9fb0da;white-space:pre-line}
+.art{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.foot{min-height:110px}
+#go{display:block;width:100%;min-height:60px;border:0;border-radius:30px;background:#232c5c;color:#dde6f9;font-family:inherit;font-size:18px;font-weight:700;line-height:1.5;cursor:pointer}
+#go:active{background:#39447a}
+#go:focus-visible{outline:2px solid #dde6f9;outline-offset:3px}
+.hide{visibility:hidden}
+#ridge{position:fixed;left:50%;top:0;margin-left:calc(min(100vw,480px)/-2);width:min(100vw,480px);height:300px;pointer-events:none}
+@media (max-height:600px){main{gap:7px;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}#go{min-height:52px}.foot{min-height:80px}p{font-size:15px;line-height:1.45}}
 </style>
 </head>
 <body>
-<span class="kicker">Bloom — Christmas</span>
-<h1 id="h">트리로 가는 중이에요<br>잠시만요</h1>
-<p id="p">공연장의 크리스마스 트리에 연결하고 있어요.</p>
-<div class="bar" id="bar"><i></i></div>
-<a class="btn hide" id="go" href="#">다시 연결하기</a>
+<canvas id="ridge" aria-hidden="true"></canvas>
+<main><div class="head"><div class="mark">OURNAMENTS</div><h1 id="h" role="status"></h1><p id="p"></p></div><div class="art"><canvas id="tree" aria-hidden="true"></canvas></div><div class="foot"><button id="go" class="hide"></button></div></main>
 <script>
-// Fixed entrance: the Bloom server publishes its current address (a new Cloudflare tunnel each start) to current.json.
+// Fixed entrance: the server publishes its current address (a new tunnel each start) to current.json.
 // We check that the server really answers before sending the visitor there.
 (function () {
-  const $ = id => document.getElementById(id);
-  let tries = 0;
-  function wait(msg, sub) { $('h').innerHTML = msg; $('p').textContent = sub; $('bar').classList.add('hide'); $('go').classList.remove('hide'); }
-  async function go() {
-    tries++;
-    $('bar').classList.remove('hide'); $('go').classList.add('hide');
+  const $ = id => document.getElementById(id), ko = /^ko/i.test(navigator.language || 'ko');
+  const TXT = ko ? {
+    go: ['트리로 가고 있어요', '잠시만 기다려 주세요.'], rest: ['지금은 트리가\n쉬는 시간이에요', '전시가 시작되면 바로 이어져요.\n이 화면을 닫지 않고 두어도 돼요.'], next: '다시 여는 시간: ',
+    soon: ['트리를 켜고 있어요', '준비가 끝나면 저절로 넘어가요.'], net: ['인터넷 연결을\n확인해 주세요', '연결되면 저절로 이어져요.'], b: '지금 다시 해 보기' } : {
+    go: ['Taking you\nto the tree', 'One moment, please.'], rest: ['The tree is\nresting now', 'This page opens it when the exhibition starts.\nYou can leave it open.'], next: 'Opens again: ',
+    soon: ['The tree is\nwaking up', 'You will be taken there automatically.'], net: ['Please check\nyour connection', 'It continues by itself once you are online.'], b: 'Try again now' };
+  document.documentElement.lang = ko ? 'ko' : 'en'; $('go').textContent = TXT.b;
+  const say = (k, btn, more) => { $('h').textContent = TXT[k][0]; $('p').textContent = more ? TXT.next + more + '\n' + TXT[k][1].split('\n')[0] : TXT[k][1]; $('go').classList.toggle('hide', !btn); };
+  let tries = 0, timer = null;
+  async function go(press) {
+    clearTimeout(timer); tries++; if (tries === 1 || press) say('go');
     try {
       const cur = await (await fetch('current.json?t=' + Date.now(), { cache: 'no-store' })).json();
-      if (!cur.live || !cur.url) return later('지금은 참여 시간이 아니에요', '공연이 시작되면 이 화면이 자동으로 연결돼요.');
+      if (!cur.live || !cur.url) return later('rest', typeof cur.next === 'string' ? cur.next.slice(0, 24) : '');
       const c = new AbortController(), to = setTimeout(() => c.abort(), 6000);
-      const ok = await fetch(cur.url + '/api/tree/alive', { cache: 'no-store', signal: c.signal }).then(r => r.ok).catch(() => false);
-      clearTimeout(to);
+      const ok = await fetch(cur.url + '/api/tree/alive', { cache: 'no-store', signal: c.signal }).then(r => r.ok).catch(() => false); clearTimeout(to);
       if (ok) { location.replace(cur.url + '/n'); return; }
-      later('연결을 준비하고 있어요', '트리가 곧 깨어나요. 이 화면은 자동으로 다시 시도해요.');
-    } catch (e) {
-      later('연결이 불안정해요', '인터넷 연결을 확인해 주세요. 자동으로 다시 시도해요.');
-    }
+      later('soon');
+    } catch (e) { later('net'); }
   }
-  function later(h, p) { wait(h, p); setTimeout(go, Math.min(15000, 3000 + tries * 2000)); }
-  $('go').onclick = e => { e.preventDefault(); go(); };
-  go();
+  function later(k, more) { say(k, true, more); timer = setTimeout(go, Math.min(15000, 3000 + tries * 2000)); }
+  $('go').onclick = () => go(true); addEventListener('online', () => go(true)); go();
+})();
+</script>
+<script src="xmaslights.js"></script>
+<script>
+// the same tree and snow as the phone page, still without ornaments
+(function () {
+  const L = window.OurLights; if (!L) return;
+  function draw() {
+    const c = document.getElementById('tree'), b = c.parentElement.getBoundingClientRect(), D = Math.min(2, devicePixelRatio || 1), w = Math.floor(Math.min(b.width, b.height / 1.2)), W = Math.round(w * D), H = Math.round(W * 1.2);
+    c.width = W; c.height = H; c.style.width = w + 'px'; c.style.height = w * 1.2 + 'px'; c.getContext('2d').drawImage(L.tree(W, H, { apex: 0.07, base: 0.95, half: 0.40 }), 0, 0);
+    const r = document.getElementById('ridge'); L.ridge(r); r.style.transform = 'translateY(' + Math.round(document.querySelector('.foot').getBoundingClientRect().top - 84) + 'px)';
+  }
+  draw(); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 200); });
 })();
 </script>
 </body>
